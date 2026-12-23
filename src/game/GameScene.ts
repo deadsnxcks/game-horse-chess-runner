@@ -53,7 +53,7 @@ import {
 import { attackLine, burst, floatText, ring } from './effects';
 import { createButton, createPanel, type Button } from './ui';
 import { sfx } from './sound';
-import { track } from './analytics';
+import { newRunId, track } from './analytics';
 
 /** Сколько рядов держим созданными выше верхнего края экрана. */
 const ROWS_AHEAD = 3;
@@ -134,6 +134,8 @@ export class GameScene extends Phaser.Scene {
   private phase: Phase = 1;
   /** Фаза 3: сколько ещё секунд экран стоит после взятия. */
   private freezeLeft = 0;
+  /** Идентификатор попытки для аналитики: новый на каждый запуск сцены (загрузка и «Ещё раз»). */
+  private runId = '';
   /** Игровое время в секундах: растёт только в update() в состоянии 'playing', на паузе стоит. */
   private elapsed = 0;
   /** Время браузера (this.time.now), после которого тап на экране проигрыша перезапускает игру. */
@@ -194,6 +196,7 @@ export class GameScene extends Phaser.Scene {
     this.score = 0;
     this.phase = 1;
     this.freezeLeft = 0;
+    this.runId = newRunId();
     this.elapsed = 0;
     this.moveMarks = [];
     this.pauseViews = [];
@@ -231,6 +234,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.HIDDEN, this.pauseGame, this);
     });
+
+    track('game_start', { run_id: this.runId });
   }
 
   update(_time: number, delta: number): void {
@@ -280,7 +285,11 @@ export class GameScene extends Phaser.Scene {
   private enterPhase(next: Phase): void {
     const from = this.phase;
     this.phase = next;
-    track(`phase_${next}`);
+    track(`phase_${next}`, {
+      run_id: this.runId,
+      score: this.score,
+      elapsed_sec: Math.round(this.elapsed),
+    });
     this.recolorBoard(from, next);
     this.phaseChip.setFillStyle(COLOR.accent);
     this.phaseText.setText(`ФАЗА ${next}`).setColor(COLOR.onAccent);
@@ -548,7 +557,7 @@ export class GameScene extends Phaser.Scene {
     if (this.state === 'over') {
       if (this.time.now >= this.restartAllowedAt) {
         sfx.click();
-        track('restart');
+        track('restart', { run_id: this.runId, score: this.score, phase: this.phase });
         this.scene.restart();
       }
       return;
@@ -580,7 +589,7 @@ export class GameScene extends Phaser.Scene {
     if (this.state === 'ready') {
       this.state = 'playing'; // экран поедет после первого хода
       this.hideFirstMoveHint();
-      track('first_move');
+      track('first_move', { run_id: this.runId, score: this.score });
     }
     const scoreBefore = this.score;
 
@@ -669,10 +678,25 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: this.scoreText, scale: 1.25, duration: 90, yoyo: true });
   }
 
+  /**
+   * Итог попытки для аналитики: очки, фаза, длительность и причина.
+   * Игра бесконечная (победы нет), поэтому результативное событие — death (аналог game_over).
+   */
+  private trackDeath(cause: EnemyType | 'screen'): void {
+    track('death', {
+      run_id: this.runId,
+      score: this.score,
+      phase: this.phase,
+      duration_sec: Math.round(this.elapsed),
+      cause,
+      outcome: 'defeat',
+    });
+  }
+
   /** Фигура едет через доску и рубит коня — красная линия показывает, откуда пришёл удар. */
   private knightCaptured(attacker: Attacker): void {
     this.state = 'dying';
-    track('death', { cause: attacker.type, score: this.score });
+    this.trackDeath(attacker.type);
     this.clearMoves();
     const knightAt = this.cellCenter({ col: this.knightCol, row: this.knightRow });
     this.culprits = [attackLine(this, this.cellCenter(attacker), knightAt, COLOR.danger, DEPTH.marks)];
@@ -705,7 +729,7 @@ export class GameScene extends Phaser.Scene {
   /** Экран догнал коня: та же гибель, только причина другая. */
   private screenCaughtKnight(): void {
     this.clearMoves();
-    track('death', { cause: 'screen', score: this.score });
+    this.trackDeath('screen');
     this.band.setAlpha(1);
     this.culprits = [this.band];
     this.knightDies({ x: this.knight.x, y: this.knight.y }, SCREEN_DEATH.title, SCREEN_DEATH.rule);
