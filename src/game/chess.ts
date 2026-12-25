@@ -83,6 +83,12 @@ export class Board {
     const line = this.rows[row];
     if (line) line[col] = null;
   }
+
+  /** Вернуть фигуру в клетку — нужно временной проверке тупиков при генерации. */
+  set(col: number, row: number, type: EnemyType | null): void {
+    const line = this.rows[row];
+    if (line) line[col] = type;
+  }
 }
 
 /** Ходы коня вверх — из них складывается безопасная дорожка. */
@@ -153,9 +159,70 @@ export function generateRow(
   for (let col = 0; col < COLS; col++) {
     if (random() >= settings.enemyChance) continue;
     const type = pickEnemy(settings.enemyWeights, random);
-    if (!threatensPath(board, path, type, { col, row })) cells[col] = type;
+    if (threatensPath(board, path, type, { col, row })) continue;
+    cells[col] = type;
+    // Не ставим фигуру, если она запирает какую-то безопасную клетку: из неё не останется
+    // ни одного безопасного хода. Проверяем и ряды чуть ниже, и текущий ряд.
+    if (createsDeadEnd(board, row)) cells[col] = null;
   }
   return cells;
+}
+
+/** Сколько рядов ниже проверять тупики при генерации: защита экрана + максимум 2 ряда хода коня. */
+const DEAD_END_LOOKBACK = PATH_GUARD_BELOW + 2;
+
+/**
+ * Бьёт ли клетку хоть одна фигура с учётом всей зоны, где фигура и клетка могут оказаться
+ * на экране одновременно. Ряды выше уже созданных доски считаются пустыми — это заглядывание
+ * вперёд для проверки тупиков.
+ */
+function isCellAttacked(board: Board, cell: Cell): boolean {
+  const minRow = Math.max(0, cell.row - PATH_GUARD_BELOW);
+  const maxRow = cell.row + PATH_GUARD_ABOVE;
+  return findAttacker(board, cell, minRow, maxRow) !== null;
+}
+
+/** Временно убрать фигуры с клеток (как при взятии) и вернуть их после проверки. */
+function withoutPieces<T>(board: Board, cells: readonly Cell[], run: () => T): T {
+  const saved = cells.map((cell) => board.get(cell.col, cell.row));
+  for (const cell of cells) board.remove(cell.col, cell.row);
+  try {
+    return run();
+  } finally {
+    cells.forEach((cell, i) => board.set(cell.col, cell.row, saved[i]));
+  }
+}
+
+/** Безопасна ли клетка для коня: он стоит на ней после возможного взятия, и его никто не бьёт. */
+function isSafeStand(board: Board, cell: Cell): boolean {
+  return withoutPieces(board, [cell], () => !isCellAttacked(board, cell));
+}
+
+/**
+ * Есть ли из клетки хотя бы один безопасный ход конём. Ход проверяем как в игре:
+ * берём фигуру на клетке назначения (если она там есть) и смотрим, бьют ли новую клетку.
+ */
+function hasSafeMoveFrom(board: Board, from: Cell): boolean {
+  return withoutPieces(board, [from], () =>
+    knightMoves(from, from.row + 3).some((to) =>
+      withoutPieces(board, [to], () => !isCellAttacked(board, to)),
+    ),
+  );
+}
+
+/**
+ * Появился ли после постановки фигуры тупик: безопасная клетка, из которой нет ни одного
+ * безопасного хода. Смотрим текущий ряд и несколько рядов ниже — фигура может запереть их.
+ */
+function createsDeadEnd(board: Board, currentRow: number): boolean {
+  for (let row = Math.max(0, currentRow - DEAD_END_LOOKBACK); row <= currentRow; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const cell = { col, row };
+      if (!isSafeStand(board, cell)) continue;
+      if (!hasSafeMoveFrom(board, cell)) return true;
+    }
+  }
+  return false;
 }
 
 /**
