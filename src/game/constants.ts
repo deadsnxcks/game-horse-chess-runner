@@ -93,7 +93,7 @@ export const PIECE_VALUE: Record<EnemyType, number> = {
 
 // ── Камера и экран ──
 export const FOLLOW_LINE = GAME_HEIGHT * 0.45; // конь выше этой линии экрана → экран подтягивается за ним
-export const FOLLOW_SMOOTHING = 6; // насколько резво экран подтягивается
+export const FOLLOW_SMOOTHING = 14; // резче подтягиваем экран: при быстрых прыжках конь не уезжает под плашку
 export const DEATH_BAND = CELL * 0.3; // красная полоса внизу: центр коня в ней — проигрыш
 export const HUD_HEIGHT = 72; // плашка со счётом сверху; фигуры под ней не бьют
 /**
