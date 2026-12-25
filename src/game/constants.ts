@@ -29,13 +29,14 @@ export interface PhaseSettings {
  */
 export const PHASES: Record<Phase, PhaseSettings> = {
   1: {
-    enemyChance: 0.16,
+    // 0,16 давало ~0,40 фигуры на ряд и 2/3 пустых рядов — бежать было скучно.
+    enemyChance: 0.34,
     enemyWeights: { pawn: 45, knight: 16, bishop: 20, rook: 12, queen: 7 },
     scrollMultiplier: 1,
     captureFreeze: 0,
   },
   2: {
-    enemyChance: 0.25,
+    enemyChance: 0.44,
     enemyWeights: { pawn: 35, knight: 16, bishop: 24, rook: 15, queen: 10 },
     // Было 5: на тесте игроки гибли сразу после 30 очков — экран догонял за 2–4 секунды.
     // При 2 экран заметно быстрее, но в фазе 2 можно продержаться 1–2 минуты.
@@ -43,7 +44,7 @@ export const PHASES: Record<Phase, PhaseSettings> = {
     captureFreeze: 0,
   },
   3: {
-    enemyChance: 0.3,
+    enemyChance: 0.5,
     enemyWeights: { pawn: 30, knight: 16, bishop: 24, rook: 18, queen: 12 },
     scrollMultiplier: 2.6,
     captureFreeze: 2,
