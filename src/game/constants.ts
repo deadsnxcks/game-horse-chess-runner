@@ -29,9 +29,10 @@ export interface PhaseSettings {
  */
 export const PHASES: Record<Phase, PhaseSettings> = {
   1: {
-    // 0,16 давало ~0,40 фигуры на ряд и 2/3 пустых рядов — бежать было скучно.
-    enemyChance: 0.34,
-    enemyWeights: { pawn: 45, knight: 16, bishop: 20, rook: 12, queen: 7 },
+    // Первая фаза — только пешки: остальные фигуры слишком жёстко наказывают за неверный шаг.
+    // 0,28 при пешках даёт ~1,05 фигуры на ряд и ~30% пустых рядов (было ~0,79 и 43%).
+    enemyChance: 0.28,
+    enemyWeights: { pawn: 100, knight: 0, bishop: 0, rook: 0, queen: 0 },
     scrollMultiplier: 1,
     captureFreeze: 0,
   },
@@ -52,7 +53,7 @@ export const PHASES: Record<Phase, PhaseSettings> = {
 };
 
 /** Фаза 2 начинается, когда счёт достигает этого порога (по прогрессу игрока, а не по времени). */
-export const PHASE2_SCORE = 30;
+export const PHASE2_SCORE = 40;
 /** Фаза 3 «Охота» — с этого счёта. */
 export const PHASE3_SCORE = 80;
 /** Фаза 3: больше этого стоп-времени (секунд) взятиями не накопить. */
