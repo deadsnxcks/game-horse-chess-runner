@@ -527,13 +527,18 @@ export class GameScene extends Phaser.Scene {
     this.moveMarks = [];
   }
 
-  /** Первые секунды: подсказка прямо над ходами коня (ряд 4 всегда пустой). */
+  /**
+   * Первые секунды: подсказка прямо над ходами коня (ряд 4 всегда пустой).
+   * До первого решения объясняем и управление, и что первый ход запускает прокрутку,
+   * а красная полоса внизу — проигрыш.
+   */
   private showFirstMoveHint(): void {
     const y = this.cellY(START_ROW + 3);
     this.hintViews = [
-      this.add.rectangle(GAME_WIDTH / 2, y, 620, 116, COLOR.panel, 0.88).setRounded(28),
-      this.uiText(GAME_WIDTH / 2, y - 20, 'Тапни на точку — конь прыгнет', 32),
-      this.uiText(GAME_WIDTH / 2, y + 26, 'Забирайся выше и не вставай под удар', 24, COLOR.textMuted),
+      this.add.rectangle(GAME_WIDTH / 2, y, 640, 172, COLOR.panel, 0.9).setRounded(28),
+      this.uiText(GAME_WIDTH / 2, y - 46, 'Тапни на точку — конь прыгнет', 32),
+      this.uiText(GAME_WIDTH / 2, y + 2, 'После первого хода экран поедет вверх', 22, COLOR.textMuted),
+      this.uiText(GAME_WIDTH / 2, y + 46, 'Красная полоса внизу — проигрыш', 22, COLOR.textMuted),
     ];
     for (const view of this.hintViews) view.setScrollFactor(1).setDepth(DEPTH.effects);
   }
